@@ -32,7 +32,21 @@ libdvdread_la_SOURCES = \
 	src/md5.h \
 	src/nav_print.c \
 	src/nav_read.c \
-	msvc/contrib/win32_cs.h
+	msvc/contrib/win32_cs.h \
+	src/file/filesystem.c \
+	src/file/filesystem.h
+
+if HAVE_WIN32
+libdvdread_la_SOURCES+= \
+	src/file/dir_win32.c \
+	src/file/file_win32.c \
+	src/file/stat_win32.c
+else
+libdvdread_la_SOURCES+= \
+	src/file/dir_posix.c \
+	src/file/file_posix.c \
+	src/file/stat_posix.c
+endif
 
 libdvdread_la_LIBADD = $(CSS_LIBS)
 
@@ -42,6 +56,7 @@ pkgincludedir = $(includedir)/dvdread
 pkginclude_HEADERS = \
 	src/dvdread/attributes.h \
 	src/dvdread/bitreader.h \
+	src/dvdread/dvd_filesystem.h \
 	src/dvdread/dvd_reader.h \
 	src/dvdread/dvd_udf.h \
 	src/dvdread/ifo_print.h \
