@@ -46,7 +46,7 @@
 #include "dvdread/dvd_udf.h"
 
 /* It's required to either fail or deliver all the blocks asked for. */
-static int DVDReadLBUDF( dvd_reader_t *ctx, uint32_t lb_number,
+static ssize_t DVDReadLBUDF( dvd_reader_t *ctx, uint32_t lb_number,
                          size_t block_count, unsigned char *data,
                          int encrypted )
 {
@@ -67,7 +67,7 @@ static int DVDReadLBUDF( dvd_reader_t *ctx, uint32_t lb_number,
     lb_number += (uint32_t)ret;
   }
 
-  return block_count;
+  return (ssize_t)block_count;
 }
 
 
@@ -519,7 +519,7 @@ static int UDFMapICB( dvd_reader_t *ctx, struct AD ICB, uint8_t *FileType,
   uint32_t lbnum;
   uint16_t TagID;
   struct icbmap tmpmap;
-  int ret;
+  ssize_t ret;
 
   lbnum = partition->Start + ICB.Location;
   tmpmap.lbn = lbnum;
@@ -532,9 +532,9 @@ static int UDFMapICB( dvd_reader_t *ctx, struct AD ICB, uint8_t *FileType,
   do {
     ret = DVDReadLBUDF( ctx, lbnum++, 1, LogBlock, 0 );
     if( ret < 0 ) {
-      return ret;
+      return 0;
     }
-    else if( ret == 0 ) {
+    if( ret == 0 ) {
       TagID = 0;
     }
     else {
@@ -574,7 +574,7 @@ static int UDFScanDir( dvd_reader_t *ctx, struct AD Dir, char *FileName,
   uint8_t *cached_dir_base = NULL, *cached_dir;
   uint32_t dir_lba;
   struct AD tmpICB;
-  int ret;
+  ssize_t ret;
 
   /* Scan dir for ICB of file */
   lbnum = partition->Start + Dir.Location;
@@ -596,7 +596,7 @@ static int UDFScanDir( dvd_reader_t *ctx, struct AD Dir, char *FileName,
         cached_dir_base = NULL;
         cached_dir = NULL;
         if( ret < 0 )
-            return ret;
+            return 0;
       }
       /*
       if(cached_dir) {
@@ -681,6 +681,9 @@ static int UDFScanDir( dvd_reader_t *ctx, struct AD Dir, char *FileName,
 }
 
 
+/**
+ * Return 1 on success, 0 on error.
+ */
 static int UDFGetAVDP( dvd_reader_t *ctx,
                        struct avdp_t *avdp)
 {
@@ -691,7 +694,7 @@ static int UDFGetAVDP( dvd_reader_t *ctx,
   uint32_t lastsector;
   int terminate;
   struct avdp_t;
-  int ret;
+  ssize_t ret;
 
   if(GetUDFCache(ctx, AVDPCache, 0, avdp))
     return 1;
@@ -704,9 +707,9 @@ static int UDFGetAVDP( dvd_reader_t *ctx,
   for(;;) {
     ret = DVDReadLBUDF( ctx, lbnum, 1, Anchor, 0 );
     if( ret < 0 ) {
-      return ret;
+      return 0;
     }
-    else if( ret == 0 ) {
+    if( ret == 0 ) {
       TagID = 0;
     }
     else {
@@ -762,7 +765,8 @@ static int UDFFindPartition( dvd_reader_t *ctx, int partnum,
   uint8_t *LogBlock = (uint8_t *)(((uintptr_t)LogBlock_base & ~((uintptr_t)2047)) + 2048);
   uint32_t lbnum, MVDS_location, MVDS_length;
   uint16_t TagID;
-  int i, volvalid, ret;
+  int i, volvalid;
+  ssize_t ret;
   struct avdp_t avdp;
 
   if(!UDFGetAVDP(ctx, &avdp))
@@ -782,9 +786,9 @@ static int UDFFindPartition( dvd_reader_t *ctx, int partnum,
 
       ret = DVDReadLBUDF( ctx, lbnum++, 1, LogBlock, 0 );
       if( ret < 0 ) {
-        return ret;
+        return 0;
       }
-      else if( ret == 0 ) {
+      if( ret == 0 ) {
         TagID = 0;
       }
       else {
@@ -830,7 +834,7 @@ uint32_t UDFFindFile( dvd_reader_t *ctx, const char *filename,
   struct AD RootICB, File, ICB;
   char tokenline[ MAX_UDF_FILE_NAME_LEN ];
   uint8_t filetype;
-  int ret;
+  ssize_t ret;
 
   *filesize = 0;
   tokenline[0] = '\0';
@@ -848,9 +852,9 @@ uint32_t UDFFindFile( dvd_reader_t *ctx, const char *filename,
     do {
       ret = DVDReadLBUDF( ctx, lbnum++, 1, LogBlock, 0 );
       if( ret < 0 ) {
-        return ret;
+        return 0;
       }
-      else if( ret == 0 ) {
+      if( ret == 0 ) {
         TagID = 0;
       }
       else {
@@ -900,8 +904,7 @@ uint32_t UDFFindFile( dvd_reader_t *ctx, const char *filename,
   /* Hack to not return partition.Start for empty files. */
   if( !File.Location )
     return 0;
-  else
-    return partition.Start + File.Location;
+  return partition.Start + File.Location;
 }
 
 
@@ -918,7 +921,8 @@ static int UDFGetDescriptor( dvd_reader_t *ctx, int id,
   uint32_t lbnum, MVDS_location, MVDS_length;
   struct avdp_t avdp;
   uint16_t TagID;
-  int i, desc_found = 0, ret;
+  int i, desc_found = 0;
+  ssize_t ret;
   /* Find Anchor */
   lbnum = 256;   /* Try #1, prime anchor */
   if(bufsize < DVD_VIDEO_LB_LEN)
@@ -938,9 +942,9 @@ static int UDFGetDescriptor( dvd_reader_t *ctx, int id,
     do {
       ret = DVDReadLBUDF( ctx, lbnum++, 1, descriptor, 0 );
       if( ret < 0 ) {
-        return ret;
+        return 0;
       }
-      else if( ret == 0 ) {
+      if( ret == 0 ) {
         TagID = 0;
       }
       else {
